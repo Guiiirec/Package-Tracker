@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Colis en route</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff5a1f'/%3E%3Cpath d='M8 12l8-4 8 4v9l-8 4-8-4z M8 12l8 4 8-4 M16 16v9' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Colis">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#e9edf3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b101a" media="(prefers-color-scheme: dark)">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@400..600&display=swap">
+  <link rel="stylesheet" href="/static/app.css">
+  <script>
+    try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Colis en route, accueil">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M8 12l8-4 8 4v9l-8 4-8-4z M8 12l8 4 8-4 M16 16v9" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+      <span>Colis en route</span>
+    </a>
+    <div class="topbar-actions">
+            <button class="icon-btn" id="refresh-all" title="Actualiser tous les suivis automatiques" aria-label="Actualiser tous les suivis">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg>
+      </button>
+      <button class="icon-btn" id="theme-toggle" title="Thème clair ou sombre" aria-label="Changer de thème">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      </button>
+      <button class="icon-btn" id="logout" title="Se déconnecter" aria-label="Se déconnecter" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/></svg>
+      </button>
+      <button class="btn ghost" id="open-settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>
+        <span>Automatisation</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="composer" aria-labelledby="composer-title">
+      <h1 id="composer-title">Collez un lien ou un numéro.<br><span>Le transporteur est reconnu tout seul.</span></h1>
+      <form id="add-form" autocomplete="off">
+        <div class="omnibar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5h3M4 17v2h3M20 7V5h-3M20 17v2h-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>
+          <input id="add-input" type="text" inputmode="url" spellcheck="false"
+                 placeholder="6A12345678901, lien Amazon, Fnac, Colissimo, UPS…" aria-label="Lien ou numéro de suivi">
+          <button class="btn primary" type="submit" id="add-submit">Suivre ce colis</button>
+        </div>
+        <div class="detected" id="detected" hidden></div>
+        <div class="composer-extra" id="composer-extra" hidden>
+          <label>Nom du colis
+            <input id="add-title" type="text" maxlength="120" placeholder="Casque audio, cadeau de Léa…">
+          </label>
+          <label>Transporteur
+            <select id="add-carrier"></select>
+          </label>
+          <label>Livraison prévue
+            <input id="add-date" type="date">
+          </label>
+        </div>
+      </form>
+      <div class="autos" id="autos" aria-label="État de l'automatisation"></div>
+    </section>
+
+    <section aria-label="Mes colis">
+      <div class="toolbar">
+        <div class="tabs" role="tablist" id="tabs"></div>
+        <input id="search" class="search" type="search" placeholder="Rechercher un colis" aria-label="Rechercher un colis">
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+  </main>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="drawer" aria-label="Détail du colis" hidden></aside>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form id="settings-form" method="dialog">
+      <header>
+        <h2 id="settings-title">Automatisation</h2>
+        <button class="icon-btn" type="button" id="close-settings" aria-label="Fermer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+
+      <fieldset>
+        <legend>Notifications du navigateur</legend>
+        <p class="hint" id="notify-state"></p>
+        <div class="row">
+          <button class="btn small primary" type="button" id="notify-toggle">Activer sur cet appareil</button>
+          <button class="btn small" type="button" id="notify-test" hidden>Afficher une notification de test</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Notifications Discord</legend>
+        <label for="set-webhook">Adresse du webhook</label>
+        <input id="set-webhook" type="password" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…">
+        <div class="row">
+          <button class="btn small" type="button" id="test-webhook">Envoyer un message de test</button>
+          <label class="check"><input id="set-events" type="checkbox"> Prévenir aussi à chaque étape intermédiaire</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Suivi par e-mail : Amazon, Fnac, toutes les boutiques</legend>
+        <p class="hint">Le site lit les e-mails de commande et de livraison de votre boîte : les colis s'ajoutent et avancent tout seuls. Les e-mails ne sont ni modifiés ni marqués comme lus.</p>
+        <ul class="mailboxes" id="mail-list"></ul>
+        <div class="mail-add">
+          <div class="row two">
+            <label>Adresse e-mail<input id="mail-user" type="text" inputmode="email" autocomplete="off" spellcheck="false" placeholder="vous@gmail.com"></label>
+            <label>Mot de passe d'application<input id="mail-password" type="password" autocomplete="off"></label>
+          </div>
+          <details>
+            <summary>Autre fournisseur ou dossier particulier</summary>
+            <div class="row two">
+              <label>Serveur IMAP<input id="mail-host" type="text" autocomplete="off" spellcheck="false" placeholder="Deviné d'après l'adresse"></label>
+              <label>Dossier<input id="mail-folder" type="text" autocomplete="off" placeholder="INBOX"></label>
+            </div>
+          </details>
+          <div class="row">
+            <button class="btn small primary" type="button" id="mail-add">Relier cette boîte</button>
+            <button class="btn small" type="button" id="test-mail" disabled title="Reliez d'abord une boîte mail">Relever toutes les boîtes</button>
+            <button class="btn small" type="button" id="mail-full" disabled title="Reliez d'abord une boîte mail">Tout relire (30 jours)</button>
+          </div>
+        </div>
+        <p class="hint">Vous pouvez relier autant de boîtes que vous voulez. Gmail, Yahoo, iCloud : créez un « mot de passe d'application » dans les réglages de sécurité du compte.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Compte Amazon (expérimental)</legend>
+        <p class="hint">Le site lit la page « Vos commandes » comme votre navigateur, avec la session que vous y avez ouverte. Votre mot de passe Amazon n'est jamais demandé.</p>
+        <p class="hint" id="amazon-state"></p>
+        <div class="row two">
+          <label>Site
+            <select id="set-amazon-domain">
+              <option value="amazon.fr">amazon.fr</option><option value="amazon.com.be">amazon.com.be</option>
+              <option value="amazon.de">amazon.de</option><option value="amazon.es">amazon.es</option>
+              <option value="amazon.it">amazon.it</option><option value="amazon.nl">amazon.nl</option>
+              <option value="amazon.co.uk">amazon.co.uk</option><option value="amazon.com">amazon.com</option>
+            </select>
+          </label>
+          <label>Cookies de la session
+            <input id="set-amazon-cookies" type="password" autocomplete="off" spellcheck="false" placeholder="session-id=…; at-acbfr=…">
+          </label>
+        </div>
+        <label>Synchronisation automatique
+          <select id="set-amazon-hour"><option value="0">Tous les jours vers 0 h</option><option value="1">Tous les jours vers 1 h</option><option value="2">Tous les jours vers 2 h</option><option value="3">Tous les jours vers 3 h</option><option value="4">Tous les jours vers 4 h</option><option value="5">Tous les jours vers 5 h</option><option value="6">Tous les jours vers 6 h</option><option value="7">Tous les jours vers 7 h</option><option value="8">Tous les jours vers 8 h</option><option value="9">Tous les jours vers 9 h</option><option value="10">Tous les jours vers 10 h</option><option value="11">Tous les jours vers 11 h</option><option value="12">Tous les jours vers 12 h</option><option value="13">Tous les jours vers 13 h</option><option value="14">Tous les jours vers 14 h</option><option value="15">Tous les jours vers 15 h</option><option value="16">Tous les jours vers 16 h</option><option value="17">Tous les jours vers 17 h</option><option value="18">Tous les jours vers 18 h</option><option value="19">Tous les jours vers 19 h</option><option value="20">Tous les jours vers 20 h</option><option value="21">Tous les jours vers 21 h</option><option value="22">Tous les jours vers 22 h</option><option value="23">Tous les jours vers 23 h</option><option value="-1">Désactivée (boutons seulement)</option></select>
+        </label>
+        <p class="hint">Une seule fois par jour, à quelques minutes près, pour que votre session Amazon reste valable le plus longtemps possible.</p>
+        <details>
+          <summary>Comment copier les cookies (2 minutes, sur ordinateur)</summary>
+          <ol class="steps-guide">
+            <li>Dans Chrome, Edge ou Firefox, connectez-vous à Amazon en cochant <strong>Rester connecté</strong>.</li>
+            <li>Ouvrez la page <strong>Vos commandes</strong>.</li>
+            <li>Appuyez sur <strong>F12</strong>, onglet <strong>Réseau</strong> (Network), puis rechargez la page avec F5.
+              Sur <strong>Safari (Mac)</strong> : activez d'abord Réglages, Avancées, « Afficher les fonctionnalités pour les développeurs web », puis ⌥⌘I et rechargez avec ⌘R.</li>
+            <li>Cliquez sur la première ligne de la liste (son nom commence par <span class="mono">orders</span>).</li>
+            <li>Dans <strong>En-têtes de requête</strong> (Request Headers), repérez <span class="mono">cookie</span> et copiez toute sa valeur.</li>
+            <li>Collez-la dans le champ ci-dessus, puis <strong>Relier et synchroniser</strong>.</li>
+          </ol>
+          <p class="hint">Sur iPhone ou iPad, ce n'est pas possible : il faut un ordinateur.</p>
+          <p class="hint">Ces cookies valent une connexion à votre compte : ne les donnez à personne d'autre. Pour les rendre inutilisables, changez votre mot de passe Amazon.</p>
+        </details>
+        <div class="row">
+          <button class="btn small primary" type="button" id="amazon-link">Relier et synchroniser</button>
+          <button class="btn small" type="button" id="amazon-sync" disabled title="Reliez d'abord votre compte Amazon">Synchroniser maintenant</button>
+          <button class="btn small" type="button" id="amazon-full" disabled title="Reliez d'abord votre compte Amazon">Tout récupérer (3 mois)</button>
+          <button class="btn small danger" type="button" id="amazon-unlink" hidden>Délier</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Suivi direct chez les transporteurs</legend>
+        <label for="set-track17">Clé 17TRACK : UPS, DHL, DPD, GLS, Mondial Relay, FedEx et plus de 2 000 transporteurs</label>
+        <input id="set-track17" type="password" autocomplete="off" spellcheck="false" placeholder="Clé API 17TRACK">
+        <p class="hint">Gratuite pour un usage personnel sur <a href="https://api.17track.net" target="_blank" rel="noopener">api.17track.net</a>.</p>
+        <label for="set-laposte">Clé La Poste : Colissimo, Chronopost, lettres suivies</label>
+        <input id="set-laposte" type="password" autocomplete="off" spellcheck="false" placeholder="Clé « Suivi v2 »">
+        <p class="hint">Gratuite sur <a href="https://developer.laposte.fr/products/suivi/2" target="_blank" rel="noopener">developer.laposte.fr</a>. Facultative si vous avez la clé 17TRACK.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Rythme</legend>
+        <div class="row three">
+          <label>Vérifier toutes les
+            <span class="unit"><input id="set-poll" type="number" min="5" max="1440" step="5"> min</span>
+          </label>
+          <label>Alerter si rien ne bouge depuis
+            <span class="unit"><input id="set-stale" type="number" min="0" max="90"> jours</span>
+          </label>
+          <label>Archiver les colis livrés après
+            <span class="unit"><input id="set-archive" type="number" min="0" max="365"> jours</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <footer>
+        <span class="hint" id="version-line"></span>
+        <button class="btn primary" type="submit" id="save-settings">Enregistrer</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

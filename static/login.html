@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Connexion · Colis en route</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff5a1f'/%3E%3Cpath d='M8 12l8-4 8 4v9l-8 4-8-4z M8 12l8 4 8-4 M16 16v9' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Colis">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#e9edf3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b101a" media="(prefers-color-scheme: dark)">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@400..600&display=swap">
+  <link rel="stylesheet" href="/static/app.css">
+  <script>
+    try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <style>
+    .gate {
+      min-height: 100vh; display: grid; place-items: center;
+      padding-block: 32px;
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px));
+    }
+    .ticket {
+      width: min(420px, 100%); background: var(--surface); border: 1.5px solid var(--ink); border-radius: 20px;
+      box-shadow: 8px 8px 0 var(--ink); overflow: hidden; animation: drop .45s cubic-bezier(.2, .8, .3, 1) both;
+    }
+    .ticket.wrong { animation: shake .4s; }
+    @keyframes shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+    .ticket-top { padding: 26px 26px 22px; display: grid; gap: 20px; }
+    .ticket-brand { display: flex; align-items: center; gap: 10px; font: 700 17px/1 var(--display); }
+    .ticket-brand svg { width: 34px; height: 34px; stroke: none; }
+    .ticket h1 { margin: 0; font: 750 30px/1.05 var(--display); letter-spacing: -.03em; }
+    .ticket h1 + p { margin: 6px 0 0; color: var(--muted); }
+    .ticket .route { pointer-events: none; }
+    .ticket .route::after { transition: width .7s cubic-bezier(.2, .8, .3, 1); }
+    .ticket form { display: grid; gap: 12px; }
+    .field { position: relative; }
+    .field input { padding: 13px 46px 13px 14px; font-size: 16px; border: 1.5px solid var(--line); border-radius: 12px; }
+    .field button {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    }
+    .ticket .btn.primary { padding: 13px 18px; font-size: 16px; border-radius: 12px; }
+    .error { margin: 0; min-height: 20px; font-size: 13.5px; font-weight: 600; color: var(--bad); }
+    .ticket-stub {
+      position: relative; padding: 16px 26px 20px; border-top: 2px dashed var(--line); background: var(--surface-2);
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .ticket-stub::before, .ticket-stub::after {
+      content: ""; position: absolute; top: -11px; width: 20px; height: 20px; border-radius: 50%;
+      background: var(--bg); border: 1.5px solid var(--ink);
+    }
+    .ticket-stub::before { left: -11px; } .ticket-stub::after { right: -11px; }
+    .ticket-stub .barcode { height: 30px; width: 150px; }
+    .ticket-stub span { font: 500 11px var(--mono); letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <main class="gate">
+    <div class="ticket" id="ticket">
+      <div class="ticket-top">
+        <div class="ticket-brand">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M8 12l8-4 8 4v9l-8 4-8-4z M8 12l8 4 8-4 M16 16v9" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+          Colis en route
+        </div>
+        <div>
+          <h1>Vos colis vous attendent</h1>
+          <p>Entrez le mot de passe du site pour retrouver vos suivis.</p>
+        </div>
+        <div class="route t-idle" id="route" style="--p:0" aria-hidden="true">
+          <div class="stop done here"><i></i></div><div class="stop"><i></i></div><div class="stop"><i></i></div><div class="stop"><i></i></div><div class="stop"><i></i></div>
+        </div>
+        <form id="login-form">
+          <label for="password">Mot de passe</label>
+          <div class="field">
+            <input id="password" type="password" autocomplete="current-password" autofocus required>
+            <button class="icon-btn" type="button" id="reveal" aria-label="Afficher le mot de passe" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <p class="error" id="error" role="alert"></p>
+          <button class="btn primary" type="submit" id="submit">Ouvrir mes suivis</button>
+        </form>
+      </div>
+      <div class="ticket-stub" aria-hidden="true">
+        <div class="barcode" id="barcode"></div>
+        <span>Accès privé</span>
+      </div>
+    </div>
+  </main>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+
+    // Même code-barres décoratif que sur les étiquettes de colis.
+    (function () {
+      const stops = []; let x = 0;
+      for (const char of "COLIS-EN-ROUTE-ACCES") {
+        const code = char.charCodeAt(0);
+        for (const width of [1 + (code % 3), 1 + ((code >> 2) % 2), 1 + ((code >> 3) % 3), 1 + ((code >> 5) % 2)]) {
+          stops.push(`${stops.length % 2 === 0 ? "var(--ink)" : "transparent"} ${x}px ${x + width}px`); x += width;
+        }
+      }
+      $("barcode").style.background = `linear-gradient(90deg,${stops.join(",")}) 0 0/${x}px 100% repeat-x`;
+    })();
+
+    $("reveal").addEventListener("click", () => {
+      const show = $("password").type === "password";
+      $("password").type = show ? "text" : "password";
+      $("reveal").setAttribute("aria-pressed", String(show));
+      $("reveal").setAttribute("aria-label", show ? "Masquer le mot de passe" : "Afficher le mot de passe");
+    });
+
+    $("login-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      $("submit").disabled = true; $("error").textContent = "";
+      let message = "Le serveur ne répond pas. Réessayez dans un instant.";
+      try {
+        const response = await fetch("/api/login", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: $("password").value }),
+        });
+        if (response.ok) {
+          const route = $("route");
+          route.classList.replace("t-idle", "t-ok"); route.style.setProperty("--p", 1);
+          route.querySelectorAll(".stop").forEach((stop) => stop.classList.add("done"));
+          $("submit").textContent = "C'est parti";
+          setTimeout(() => location.replace("/"), 650);
+          return;
+        }
+        message = (await response.json().catch(() => ({}))).detail || message;
+      } catch (error) { /* message par défaut */ }
+      $("error").textContent = message;
+      $("ticket").classList.remove("wrong"); void $("ticket").offsetWidth; $("ticket").classList.add("wrong");
+      $("submit").disabled = false; $("password").select();
+    });
+  </script>
+</body>
+</html>

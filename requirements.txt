@@ -1,0 +1,6 @@
+fastapi>=0.110
+uvicorn>=0.29
+requests>=2.31
+cryptography>=41
+beautifulsoup4>=4.9
+tzdata>=2023.3  # heure de Paris même si le serveur n'a pas de fuseaux horaires
